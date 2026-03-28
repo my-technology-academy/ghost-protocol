@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GHOST PROTOCOL — Cyber Academy</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+:root {
+  --green: #00ff41;
+  --green2: #00cc33;
+  --green3: #008f11;
+  --green4: #003b00;
+  --dim: #003300;
+  --bg: #000300;
+  --orange: #E8622A;
+  --red: #ff3131;
+  --amber: #ffb800;
+  --blue: #00b4ff;
+  --white: #e8ffe8;
+  --muted: #1a5c1a;
+  --mono: 'Share Tech Mono', 'Courier New', monospace;
+  --orb: 'Orbitron', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--green); font-family: var(--mono); font-size: 13px; }
+
+/* ── MATRIX RAIN ── */
+#matrix-canvas {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  z-index: 0; opacity: 0.18;
+  pointer-events: none;
+}
+
+/* ── SCANLINE OVERLAY ── */
+body::after {
+  content: '';
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events: none; z-index: 1;
+}
+
+/* ── BOOT SCREEN ── */
+#boot-screen {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 40px;
+}
+
+.boot-logo {
+  font-family: var(--orb);
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 900;
+  color: var(--green);
+  letter-spacing: .12em;
+  text-align: center;
+  text-shadow: 0 0 30px var(--green3), 0 0 60px var(--green4);
+  margin-bottom: 6px;
+}
+
+.boot-logo span { color: var(--orange); }
+
+.boot-sub {
+  font-size: 12px; letter-spacing: .3em; color: var(--green3);
+  text-transform: uppercase; text-align: center; margin-bottom: 40px;
+}
+
+.boot-terminal {
+  width: 100%; max-width: 680px;
+  border: 1px solid var(--green3);
+  border-radius: 4px;
+  background: rgba(0,20,0,0.8);
+  padding: 20px 24px;
+  min-height: 220px;
+}
+
+.boot-line {
+  line-height: 1.9;
+  font-size: 12px;
+  color: var(--green2);
+  opacity: 0;
+  transition: opacity .1s;
+}
+.boot-line.show { opacity: 1; }
+.boot-line .prompt { color: var(--green3); }
+.boot-line .ok { color: var(--green); font-weight: 700; }
+.boot-line .warn { color: var(--amber); }
+.boot-line .crit { color: var(--red); }
+
+.boot-launch {
+  margin-top: 28px;
+  padding: 12px 36px;
+  background: transparent;
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-family: var(--orb);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all .2s;
+  display: none;
+  border-radius: 2px;
+}
+.boot-launch:hover {
+  background: rgba(0,255,65,.1);
+  box-shadow: 0 0 20px rgba(0,255,65,.2);
+}
+.boot-launch.show { display: inline-block; animation: pulse-border 2s infinite; }
+@keyframes pulse-border { 0%,100%{box-shadow:0 0 8px rgba(0,255,65,.3)} 50%{box-shadow:0 0 24px rgba(0,255,65,.6)} }
+
+/* ── MAIN LAB ── */
+#lab-screen {
+  display: none;
+  position: fixed; inset: 0; z-index: 50;
+  flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  height: 44px; background: rgba(0,6,0,0.95);
+  border-bottom: 1px solid var(--green3);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px; flex-shrink: 0; z-index: 10;
+}
+.topbar-left { display: flex; align-items: center; gap: 14px; }
+.tb-logo { font-family: var(--orb); font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .14em; }
+.tb-logo span { color: var(--orange); }
+.tb-sep { width: 1px; height: 16px; background: var(--green4); }
+.tb-op { font-size: 11px; color: var(--green3); letter-spacing: .1em; }
+.tb-op strong { color: var(--green); }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.tb-stat { font-size: 10px; color: var(--green3); font-family: var(--orb); }
+.tb-stat span { color: var(--green); font-weight: 700; }
+.tb-score { font-family: var(--orb); font-size: 14px; font-weight: 700; color: var(--orange); }
+
+/* ── LAYOUT ── */
+.lab-layout {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  height: calc(100vh - 44px);
+  overflow: hidden;
+}
+
+/* ── LEFT — TERMINAL ── */
+.terminal-pane {
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--green4);
+  overflow: hidden;
+}
+
+.term-header {
+  background: rgba(0,8,0,0.9);
+  border-bottom: 1px solid var(--green4);
+  padding: 8px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.term-title { font-size: 10px; color: var(--green3); letter-spacing: .14em; text-transform: uppercase; }
+.term-dots { display: flex; gap: 5px; }
+.tdot { width: 8px; height: 8px; border-radius: 50%; }
+
+.term-output {
+  flex: 1; overflow-y: auto; padding: 14px 18px;
+  scroll-behavior: smooth;
+}
+.term-output::-webkit-scrollbar { width: 3px; }
+.term-output::-webkit-scrollbar-thumb { background: var(--green4); }
+
+.tline {
+  line-height: 1.75; font-size: 12px; color: var(--green3);
+  margin-bottom: 1px;
+}
+.tline .p { color: var(--green3); }
+.tline .cmd { color: var(--green); font-weight: 700; }
+.tline .out { color: var(--green2); }
+.tline .hi { color: var(--white); font-weight: 700; }
+.tline .red { color: var(--red); }
+.tline .amb { color: var(--amber); }
+.tline .blu { color: var(--blue); }
+.tline .ora { color: var(--orange); }
+.tline .dim { color: var(--muted); }
+.tline .grn { color: var(--green); font-weight: 700; }
+.tline.blink-cur::after { content: '▋'; animation: blink-c .8s infinite; }
+@keyframes blink-c { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+
+/* ── MISSION BRIEF ── */
+.mission-block {
+  background: rgba(0,20,0,.6);
+  border: 1px solid var(--green3);
+  border-radius: 2px;
+  margin: 10px 0;
+  padding: 12px 16px;
+}
+.mission-label {
+  font-size: 9px; font-weight: 700; letter-spacing: .18em;
+  color: var(--green3); text-transform: uppercase; margin-bottom: 8px;
+}
+.mission-text { font-size: 12px; color: var(--green2); line-height: 1.7; }
+.mission-text .hi { color: var(--white); font-weight: 700; }
+.mission-text .red { color: var(--red); }
+.mission-text .amb { color: var(--amber); }
+
+/* ── COMMAND INPUT ── */
+.term-input-wrap {
+  background: rgba(0,8,0,0.95);
+  border-top: 1px solid var(--green4);
+  padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0;
+}
+.term-prompt { color: var(--green3); font-size: 12px; white-space: nowrap; }
+#term-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--green); font-family: var(--mono); font-size: 12px;
+  caret-color: var(--green);
+}
+#term-input::placeholder { color: var(--green4); }
+.term-enter {
+  background: transparent; border: 1px solid var(--green3);
+  color: var(--green3); font-family: var(--mono); font-size: 10px;
+  padding: 3px 8px; cursor: pointer; border-radius: 2px;
+  transition: all .15s; white-space: nowrap;
+}
+.term-enter:hover { border-color: var(--green); color: var(--green); background: rgba(0,255,65,.05); }
+
+/* ── RIGHT PANEL ── */
+.right-pane {
+  display: flex; flex-direction: column;
+  background: rgba(0,4,0,0.95);
+  overflow: hidden;
+}
+
+/* QUESTION ZONE */
+.q-zone {
+  flex: 1; overflow-y: auto; padding: 14px 16px;
+}
+.q-zone::-webkit-scrollbar { width: 3px; }
+.q-zone::-webkit-scrollbar-thumb { background: var(--green4); }
+
+.q-header {
+  font-size: 9px; font-weight: 700; letter-spacing: .18em;
+  color: var(--green3); text-transform: uppercase;
+  border-bottom: 1px solid var(--green4);
+  padding-bottom: 8px; margin-bottom: 12px;
+  display: flex; justify-content: space-between;
+}
+
+.q-block { margin-bottom: 16px; }
+.q-num { font-size: 9px; color: var(--green3); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.q-text { font-size: 12px; color: var(--white); line-height: 1.65; margin-bottom: 10px; }
+
+.choices { display: flex; flex-direction: column; gap: 5px; }
+.choice {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--green4);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  background: transparent;
+}
+.choice:hover:not(.locked) { border-color: var(--green3); background: rgba(0,255,65,.04); }
+.choice.locked { cursor: default; }
+.choice.correct { border-color: var(--green); background: rgba(0,255,65,.07); }
+.choice.incorrect { border-color: var(--red); background: rgba(255,49,49,.07); }
+.choice.neutral { opacity: .35; }
+
+.ck { width: 18px; height: 18px; border: 1px solid var(--green4); border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: var(--green3); flex-shrink: 0; margin-top: 1px; font-family: var(--orb); }
+.choice:hover:not(.locked) .ck { border-color: var(--green3); color: var(--green2); }
+.choice.correct .ck { border-color: var(--green); color: var(--green); background: rgba(0,255,65,.15); }
+.choice.incorrect .ck { border-color: var(--red); color: var(--red); background: rgba(255,49,49,.15); }
+
+.ct { flex: 1; }
+.ct-text { font-size: 11px; color: var(--green2); line-height: 1.5; }
+.choice.correct .ct-text { color: var(--green); }
+.choice.incorrect .ct-text { color: var(--red); }
+.ct-expl { font-size: 10px; color: var(--green3); line-height: 1.5; margin-top: 4px; display: none; }
+.choice.correct .ct-expl, .choice.incorrect .ct-expl, .choice.neutral .ct-expl { display: block; }
+.choice.correct .ct-expl { color: var(--green3); }
+.choice.incorrect .ct-expl { color: #8b0000; }
+
+.q-result {
+  margin-top: 8px; padding: 7px 10px; border-radius: 2px;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  display: none;
+}
+.q-result.show { display: block; }
+.q-result.pass { border: 1px solid var(--green3); color: var(--green); background: rgba(0,255,65,.05); }
+.q-result.fail { border: 1px solid #500000; color: var(--red); background: rgba(255,49,49,.05); }
+
+.continue-btn {
+  margin-top: 10px; padding: 8px 16px;
+  background: transparent; border: 1px solid var(--green3);
+  color: var(--green); font-family: var(--orb); font-size: 10px;
+  font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  cursor: pointer; border-radius: 2px; transition: all .15s; display: none;
+}
+.continue-btn:hover { background: rgba(0,255,65,.08); border-color: var(--green); }
+.continue-btn.show { display: inline-block; }
+
+/* BOTTOM STATS */
+.stats-strip {
+  background: rgba(0,8,0,0.95);
+  border-top: 1px solid var(--green4);
+  padding: 10px 16px;
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 8px;
+  flex-shrink: 0;
+}
+.sstat { text-align: center; }
+.sstat-n { font-family: var(--orb); font-size: 16px; font-weight: 700; color: var(--green); }
+.sstat-l { font-size: 9px; color: var(--green3); text-transform: uppercase; letter-spacing: .08em; margin-top: 2px; }
+
+/* FINAL */
+.final-block {
+  padding: 24px 20px; text-align: center;
+}
+.final-op { font-family: var(--orb); font-size: 10px; letter-spacing: .2em; color: var(--green3); text-transform: uppercase; margin-bottom: 8px; }
+.final-h { font-family: var(--orb); font-size: 22px; font-weight: 900; color: var(--green); margin-bottom: 4px; text-shadow: 0 0 20px var(--green3); }
+.final-score { font-family: var(--orb); font-size: 48px; font-weight: 900; color: var(--orange); line-height: 1; margin: 14px 0 4px; }
+.final-max { font-size: 13px; color: var(--green3); margin-bottom: 12px; }
+.final-grade { font-family: var(--orb); font-size: 13px; font-weight: 700; padding: 5px 18px; border-radius: 2px; margin-bottom: 16px; display: inline-block; }
+.fg-a { border: 1px solid var(--green); color: var(--green); background: rgba(0,255,65,.08); }
+.fg-b { border: 1px solid var(--amber); color: var(--amber); background: rgba(255,184,0,.08); }
+.fg-c { border: 1px solid var(--red); color: var(--red); background: rgba(255,49,49,.08); }
+.final-msg { font-size: 11px; color: var(--green3); line-height: 1.7; max-width: 320px; margin: 0 auto 18px; }
+.restart-btn2 { padding: 10px 24px; background: transparent; border: 1px solid var(--green); color: var(--green); font-family: var(--orb); font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
+.restart-btn2:hover { background: rgba(0,255,65,.08); }
+
+@media (max-width: 760px) {
+  .lab-layout { grid-template-columns: 1fr; }
+  .terminal-pane { display: none; }
+  .right-pane { height: calc(100vh - 44px); }
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+
+<!-- ── BOOT ── -->
+<div id="boot-screen">
+  <div class="boot-logo">GHOST <span>PROTOCOL</span></div>
+  <div class="boot-sub">Cyber Academy — Foundation Intelligence Lab</div>
+  <div class="boot-terminal" id="boot-terminal"></div>
+  <button class="boot-launch" id="boot-launch" onclick="launchLab()">INITIALISE MISSION ›</button>
+</div>
+
+<!-- ── LAB ── -->
+<div id="lab-screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="tb-logo">GHOST <span>PROTOCOL</span></div>
+      <div class="tb-sep"></div>
+      <div class="tb-op">MISSION: <strong id="tb-mission">STANDBY</strong></div>
+    </div>
+    <div class="topbar-right">
+      <div class="tb-stat">PHASE <span id="tb-phase">1</span>/4</div>
+      <div class="tb-stat">Q <span id="tb-q">0</span>/12</div>
+      <div class="tb-score" id="tb-score">000</div>
+    </div>
+  </div>
+  <div class="lab-layout">
+    <!-- TERMINAL -->
+    <div class="terminal-pane">
+      <div class="term-header">
+        <span class="term-title">analyst@ghost-protocol:~$</span>
+        <div class="term-dots">
+          <div class="tdot" style="background:#ff5f56"></div>
+          <div class="tdot" style="background:#ffbd2e"></div>
+          <div class="tdot" style="background:#27c93f"></div>
+        </div>
+      </div>
+      <div class="term-output" id="term-output"></div>
+      <div class="term-input-wrap">
+        <span class="term-prompt">analyst@ghost ›</span>
+        <input type="text" id="term-input" placeholder="type a command or press ENTER to continue..." autocomplete="off" spellcheck="false">
+        <button class="term-enter" onclick="handleCmd()">EXEC</button>
+      </div>
+    </div>
+    <!-- RIGHT -->
+    <div class="right-pane">
+      <div class="q-zone" id="q-zone">
+        <div style="padding:40px 0;text-align:center;color:var(--green3);font-size:11px;line-height:2">
+          AWAITING MISSION BRIEFING<br>
+          <span style="font-size:20px;display:block;margin:12px 0">▋</span>
+          STAND BY
+        </div>
+      </div>
+      <div class="stats-strip">
+        <div class="sstat"><div class="sstat-n" id="ss-score">0</div><div class="sstat-l">Points</div></div>
+        <div class="sstat"><div class="sstat-n" style="color:var(--green)" id="ss-correct">0</div><div class="sstat-l">Correct</div></div>
+        <div class="sstat"><div class="sstat-n" style="color:var(--red)" id="ss-wrong">0</div><div class="sstat-l">Wrong</div></div>
+        <div class="sstat"><div class="sstat-n" style="color:var(--amber)" id="ss-pct">0%</div><div class="sstat-l">Accuracy</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── MATRIX RAIN ──────────────────────────────────────────────────────────────
+const canvas = document.getElementById('matrix-canvas');
+const ctx = canvas.getContext('2d');
+const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホABCDEF0123456789';
+let drops = [];
+
+function initMatrix() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cols = Math.floor(canvas.width / 14);
+  drops = Array(cols).fill(1);
+}
+
+function drawMatrix() {
+  ctx.fillStyle = 'rgba(0,3,0,0.05)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.font = '13px Share Tech Mono, monospace';
+  drops.forEach((y, i) => {
+    const c = chars[Math.floor(Math.random() * chars.length)];
+    const brightness = Math.random();
+    ctx.fillStyle = brightness > 0.95 ? '#ffffff' : brightness > 0.7 ? '#00ff41' : '#00aa28';
+    ctx.fillText(c, i * 14, y * 16);
+    if (y * 16 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    drops[i]++;
+  });
+}
+
+initMatrix();
+window.addEventListener('resize', initMatrix);
+setInterval(drawMatrix, 45);
+
+// ── BOOT SEQUENCE ────────────────────────────────────────────────────────────
+const bootLines = [
+  {text:'<span class="prompt">SYS</span> Initialising GHOST PROTOCOL v3.1...', delay:300},
+  {text:'<span class="prompt">SYS</span> Loading secure enclave... <span class="ok">[ OK ]</span>', delay:500},
+  {text:'<span class="prompt">NET</span> Establishing encrypted tunnel... <span class="ok">[ OK ]</span>', delay:700},
+  {text:'<span class="prompt">INT</span> Decrypting mission package... <span class="ok">[ OK ]</span>', delay:900},
+  {text:'<span class="prompt">DB</span>  Loading threat intelligence feeds... <span class="ok">[ OK ]</span>', delay:1100},
+  {text:'<span class="prompt">GRC</span> Mounting compliance framework modules... <span class="ok">[ OK ]</span>', delay:1350},
+  {text:'<span class="prompt">---</span>', delay:1550},
+  {text:'<span class="warn">WARNING: Active threat detected on target network</span>', delay:1800},
+  {text:'<span class="crit">CRITICAL: Personal data exposure risk — 28,000+ records</span>', delay:2100},
+  {text:'<span class="prompt">---</span>', delay:2350},
+  {text:'<span class="prompt">SYS</span> Analyst profile verified. Clearance: ALPHA', delay:2600},
+  {text:'<span class="ok">GHOST PROTOCOL READY. AWAITING ANALYST DEPLOYMENT.</span>', delay:2900},
+];
+
+function runBoot() {
+  const term = document.getElementById('boot-terminal');
+  bootLines.forEach(({text, delay}) => {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'boot-line';
+      d.innerHTML = text;
+      term.appendChild(d);
+      setTimeout(() => d.classList.add('show'), 20);
+    }, delay);
+  });
+  setTimeout(() => {
+    document.getElementById('boot-launch').classList.add('show');
+  }, 3200);
+}
+
+runBoot();
+
+// ── MISSION DATA ──────────────────────────────────────────────────────────────
+const MISSIONS = [
+  {
+    id: 'RECON',
+    name: 'RECON — Threat Identification',
+    module: 'Cyber Fundamentals',
+    termLines: [
+      {t:400,  html:'<span class="p">analyst@ghost</span><span class="cmd"> $ nmap -sV --script vuln 192.168.10.0/24</span>'},
+      {t:900,  html:'Starting Nmap 7.94...'},
+      {t:1200, html:'<span class="dim">Scanning 256 hosts...</span>'},
+      {t:1600, html:'<span class="out">HOST 192.168.10.5 — Meridian-FIN-WEB01</span>'},
+      {t:1900, html:'<span class="out">  PORT 443/tcp  open  https  Apache 2.4.49</span>'},
+      {t:2100, html:'<span class="red">  CVE-2021-41773: PATH TRAVERSAL — CRITICAL (9.8)</span>'},
+      {t:2400, html:'<span class="out">HOST 192.168.10.12 — Meridian-DC01</span>'},
+      {t:2700, html:'<span class="out">  PORT 3389/tcp open  ms-wbt-server</span>'},
+      {t:2900, html:'<span class="red">  RDP EXPOSED — No NLA detected</span>'},
+      {t:3200, html:'<span class="out">HOST 192.168.10.88 — J.HARRIS-WORKSTATION</span>'},
+      {t:3500, html:'<span class="amb">  Last seen: 03:14:22 UTC — ANOMALOUS HOUR</span>'},
+      {t:3800, html:'<span class="dim">────────────────────────────────────</span>'},
+      {t:4100, html:'<span class="red">ALERT: Threat actor session ACTIVE on DC01</span>'},
+      {t:4400, html:'<span class="amb">RECON complete. Analyst assessment required.</span>'},
+    ],
+    mission: `<span class="hi">TARGET:</span> Meridian Financial Services internal network\n\n<span class="hi">SITUATION:</span> Your scan reveals an active threat actor session on the Domain Controller. The attacker gained access via credential theft following a phishing attack on J.Harris — who is currently at <span class="red">Heathrow Airport</span>.\n\n<span class="hi">OBJECTIVE:</span> Classify the threat and identify the correct immediate response.`,
+    questions: [
+      {
+        pts:10, q:"The NMAP scan shows RDP exposed on the Domain Controller with no NLA. In the context of the attack chain — the attacker already has domain credentials. What does this open RDP port represent?",
+        opts:[
+          {k:"A",t:"The initial access vector — RDP was how the attacker first got in",correct:false,e:"Incorrect. Initial access was via credential phishing — the attacker stole J.Harris's VPN credentials. The open RDP is a separate, additional risk but was not the entry point for this specific attack."},
+          {k:"B",t:"A secondary persistence mechanism — a fallback route if the VPN session is terminated",correct:true,e:"Correct. With valid domain credentials, open RDP with no NLA gives the attacker a direct second route back in even if the VPN session is killed. Containment must address both vectors."},
+          {k:"C",t:"Irrelevant — RDP cannot be used with credentials stolen via phishing",correct:false,e:"Incorrect. Stolen credentials work on any service that accepts them — VPN, RDP, web portals, email. Credentials are credentials. This is why MFA and access segmentation matter."},
+          {k:"D",t:"A honeypot — security teams leave RDP open to trap attackers",correct:false,e:"Incorrect. Leaving RDP open without NLA on a Domain Controller is a misconfiguration, not a deliberate honeypot strategy. Honeypots are isolated decoy systems, not production domain controllers."}
+        ]
+      },
+      {
+        pts:10, q:"CVE-2021-41773 is a path traversal vulnerability in Apache 2.4.49 with CVSS 9.8. The web server hosts Meridian's customer portal. Which risk treatment option should be applied RIGHT NOW?",
+        opts:[
+          {k:"A",t:"Accept — document the risk and schedule patching in the next quarterly maintenance window",correct:false,e:"A CVSS 9.8 vulnerability on an internet-facing server during an active incident is not an accept candidate. Risk acceptance is for lower-severity risks after careful assessment — not critical CVEs with public exploit code."},
+          {k:"B",t:"Transfer — ensure cyber insurance covers web application vulnerabilities",correct:false,e:"Transfer (insurance) does not close the vulnerability. Insurance pays out after a breach — it does not prevent exploitation. With an attacker already inside the network, this response is dangerously passive."},
+          {k:"C",t:"Mitigate — patch or take the web server offline immediately; it cannot remain exposed with an active attacker inside the network",correct:true,e:"Correct. With an active attacker, CVSS 9.8, and public exploit code, this is an emergency change. Patch to Apache 2.4.51+ immediately or take the server offline until patched. An active threat actor who discovers this CVE has an additional escalation path."},
+          {k:"D",t:"Avoid — permanently decommission the customer portal to eliminate the risk",correct:false,e:"Decommissioning a revenue-generating customer portal is not proportionate and not operationally viable in an emergency. Avoid is the right treatment when an activity is non-essential — a customer portal is core business."}
+        ]
+      },
+      {
+        pts:10, q:"The attacker has been in the network since J.Harris's credentials were stolen. Classify this attack against the CIA triad. Which principle has been violated from the MOMENT of VPN login?",
+        opts:[
+          {k:"A",t:"Availability — the Domain Controller services have been disrupted",correct:false,e:"Availability is not yet violated — the Domain Controller is still running and accessible. Availability attacks involve taking systems offline or making them inaccessible. The attacker is stealthily operating, not disrupting."},
+          {k:"B",t:"Integrity — the attacker has modified Active Directory objects",correct:false,e:"We have no evidence yet of data modification. The attacker is in the reconnaissance and lateral movement phase. Integrity violations are possible later but are not confirmed at this stage."},
+          {k:"C",t:"Confidentiality — an unauthorised person is accessing and mapping systems and data they have no right to see",correct:true,e:"Correct. From the moment the attacker logged in with stolen credentials, they have been accessing information they are not authorised to see — network topology, system names, user accounts, potentially data. This is a sustained Confidentiality violation throughout the dwell period."},
+          {k:"D",t:"None — using valid credentials means the access is technically authorised",correct:false,e:"Technically valid credentials do not make access authorised. Authorisation requires the correct person using their own credentials for a legitimate purpose. An attacker using stolen credentials is definitionally unauthorised, regardless of whether the authentication system accepted the password."}
+        ]
+      }
+    ]
+  },
+  {
+    id: 'SOCENG',
+    name: 'SOCENG — Social Engineering Analysis',
+    module: 'Cyber Fundamentals',
+    termLines: [
+      {t:400,  html:'<span class="p">analyst@ghost</span><span class="cmd"> $ ./email-forensics --target j.harris --lookback 72h</span>'},
+      {t:900,  html:'Retrieving mail headers...'},
+      {t:1300, html:'<span class="dim">─── SUSPICIOUS EMAIL IDENTIFIED ─────────</span>'},
+      {t:1600, html:'<span class="out">FROM:    payroll@meridian-finance-uk[.]com</span>'},
+      {t:1800, html:'<span class="out">TO:      j.harris@meridian-fs.co.uk</span>'},
+      {t:2000, html:'<span class="red">SPF:     FAIL  (not authorised sender)</span>'},
+      {t:2200, html:'<span class="red">DKIM:    FAIL  (no valid signature)</span>'},
+      {t:2400, html:'<span class="red">DMARC:   FAIL  (no policy enforced)</span>'},
+      {t:2700, html:'<span class="dim">─── DOMAIN LOOKUP ───────────────────────</span>'},
+      {t:2900, html:'<span class="out">meridian-finance-uk.com</span>'},
+      {t:3100, html:'<span class="red">  Registered: 24 Mar 2026 (2 days before email)</span>'},
+      {t:3300, html:'<span class="red">  Hosting: AS48721 Bulletproof provider</span>'},
+      {t:3600, html:'<span class="dim">─── USER CLICK CONFIRMED ────────────────</span>'},
+      {t:3900, html:'<span class="red">  j.harris authenticated at fake portal 07:58</span>'},
+      {t:4100, html:'<span class="amb">Credential exfiltration confirmed. Trace complete.</span>'},
+    ],
+    mission: `<span class="hi">INTELLIGENCE BRIEF:</span>\n\nThe phishing email that compromised J.Harris used multiple social engineering techniques. The email body read:\n\n<span class="amb">"Dear James, your payroll bank details require urgent verification before today's salary run at 17:00. Failure to verify will delay your payment. Click below — this link expires in 3 hours."</span>\n\n<span class="hi">OBJECTIVE:</span> Identify the psychological manipulation techniques and assess the failure of technical controls.`,
+    questions: [
+      {
+        pts:10, q:"The email header shows SPF, DKIM, and DMARC all failed — yet the email reached J.Harris's inbox. What does this tell you about Meridian's email security configuration?",
+        opts:[
+          {k:"A",t:"The email security tools are working correctly — failed checks are logged for review",correct:false,e:"SPF/DKIM/DMARC checks that fail but still allow email delivery are not 'working correctly.' The value of these protocols comes from enforcing rejection or quarantine on failure. Logging failures without acting on them provides zero protection."},
+          {k:"B",t:"DMARC policy is set to 'none' (monitor only) rather than 'quarantine' or 'reject' — meaning failures are logged but not blocked",correct:true,e:"Correct. DMARC has three policy options: none (monitor), quarantine (send to spam), reject (block). If all three checks failed but the email arrived, DMARC is in monitor-only mode. This is extremely common — organisations implement DMARC but forget to enforce it, creating a false sense of protection."},
+          {k:"C",t:"The attacker bypassed email security using a zero-day exploit",correct:false,e:"No zero-day was needed. The attacker registered a lookalike domain and sent a standard email. The failure is entirely in Meridian's email policy configuration — a zero-day implies technical sophistication that simply was not required here."},
+          {k:"D",t:"Email security tools cannot detect phishing — only endpoint antivirus can catch these attacks",correct:false,e:"Email security tools absolutely can and should detect these attacks. SPF, DKIM, and DMARC enforced at 'reject' would have blocked this email. Additionally, URL sandboxing and attachment analysis would have flagged the malicious link. Email security is the primary defence layer for phishing."}
+        ]
+      },
+      {
+        pts:10, q:"The email used 'failure to verify will delay your payment' and 'link expires in 3 hours.' These are examples of which social engineering technique?",
+        opts:[
+          {k:"A",t:"Authority — the email is impersonating a payroll company the target trusts",correct:false,e:"Authority is also present in this email (impersonating a trusted payroll provider), but it is not the technique demonstrated by these specific phrases. The payment delay threat and the 3-hour expiry are creating urgency and loss aversion — not invoking authority."},
+          {k:"B",t:"Reciprocity — offering a benefit in exchange for credential submission",correct:false,e:"Reciprocity involves offering something of value. This email is doing the opposite — threatening a loss (delayed payment) if action is not taken. Loss aversion is psychologically more powerful than reciprocity, which is why attackers use it more frequently."},
+          {k:"C",t:"Urgency and scarcity — creating artificial time pressure and threat of loss to bypass rational decision-making",correct:true,e:"Correct. Both techniques are present: urgency (3-hour link expiry), scarcity (act now or miss the payroll run), and loss aversion (delayed payment is a financial threat). These tactics short-circuit the brain's deliberative processing — people stop asking 'is this legitimate?' and start asking 'how do I avoid the loss?'"},
+          {k:"D",t:"Intimidation — threatening legal consequences for non-compliance",correct:false,e:"Intimidation typically involves threats of legal, professional, or physical consequences. A delayed payslip is an inconvenience, not a legal threat. The technique here is specifically loss aversion combined with urgency — not intimidation."}
+        ]
+      },
+      {
+        pts:10, q:"People, Process, Technology — three pillars of information security. Using this model, identify which pillar MOST directly failed to prevent this phishing attack reaching and deceiving J.Harris.",
+        opts:[
+          {k:"A",t:"Technology — DMARC was not enforced, email filtering did not block the domain, no URL sandboxing was active",correct:false,e:"Technology failures absolutely contributed — but the question asks which pillar MOST directly failed in the full chain of events. DMARC enforcement and URL sandboxing would have stopped the email. But if those controls fail, security awareness is the last line."},
+          {k:"B",t:"People — J.Harris should have recognised the phishing indicators and not submitted credentials",correct:false,e:"Blaming the individual user reflects poor security culture thinking. The entire concept of defence in depth exists because we accept that people make mistakes under pressure, time constraints, and with convincing deception. Attributing the failure solely to J.Harris misses the systemic failures."},
+          {k:"C",t:"All three failed simultaneously — Technology (no DMARC enforcement), Process (no MFA policy), and People (no phishing awareness training)",correct:true,e:"Correct. This is the mature answer. Technology: DMARC not enforced, no URL sandbox. Process: no MFA policy meant stolen credentials were sufficient. People: phishing awareness training was absent or ineffective. All three pillars failed. Security is a system, not a single control — and this incident exposes systemic failure across all three dimensions."},
+          {k:"D",t:"Process — the password reset procedure was not followed after the initial phishing attempt",correct:false,e:"No password reset procedure was triggered because the phishing attack wasn't detected. A post-compromise password reset procedure can't be applied if no one knows a compromise has occurred. The process failure is upstream — the absence of MFA and detection controls, not the reset procedure."}
+        ]
+      }
+    ]
+  },
+  {
+    id: 'BREACH',
+    name: 'BREACH — Data & Regulatory Response',
+    module: 'GRC Fundamentals',
+    termLines: [
+      {t:400,  html:'<span class="p">analyst@ghost</span><span class="cmd"> $ ./data-classifier --scope breach --db all</span>'},
+      {t:800,  html:'Scanning exposed datastores...'},
+      {t:1200, html:'<span class="dim">─── DATABASE INVENTORY ──────────────────</span>'},
+      {t:1500, html:'<span class="out">CRM-01  customers.db</span>'},
+      {t:1700, html:'<span class="red">  28,412 records — Name, DOB, NI, Bank, Medical</span>'},
+      {t:1900, html:'<span class="red">  Classification: SPECIAL CATEGORY — GDPR Art.9</span>'},
+      {t:2200, html:'<span class="out">HR-SRV-02  employees.db</span>'},
+      {t:2400, html:'<span class="amb">  847 records — Salary, Bank, Medical, Disciplinary</span>'},
+      {t:2700, html:'<span class="out">FIN-DB-01  transactions.db</span>'},
+      {t:2900, html:'<span class="amb">  PCI-DSS SCOPE — Card data in cardholder env</span>'},
+      {t:3200, html:'<span class="dim">─── TIMELINE ────────────────────────────</span>'},
+      {t:3500, html:'<span class="red">Breach discovery:  03:14 UTC 28 Mar 2026</span>'},
+      {t:3700, html:'<span class="red">ICO deadline:      03:14 UTC 31 Mar 2026</span>'},
+      {t:3900, html:'<span class="amb">Time remaining:    71:44:12 ...</span>'},
+      {t:4200, html:'<span class="crit">REGULATORY RESPONSE REQUIRED — CLOCK RUNNING</span>'},
+    ],
+    mission: `<span class="hi">BREACH CONFIRMED.</span>\n\nThe attacker accessed three databases during their 18-day dwell period. The customer database contains <span class="red">medical history</span> — Special Category data under UK GDPR Article 9.\n\n<span class="red">The 72-hour ICO notification clock started at 03:14 UTC.</span>\n\n<span class="hi">OBJECTIVE:</span> Navigate the regulatory and compliance obligations before the window closes.`,
+    questions: [
+      {
+        pts:10, q:"The customer database contains medical history linked to 28,412 named individuals. Under UK GDPR, what classification does this data carry and what does that mean for Meridian's obligations?",
+        opts:[
+          {k:"A",t:"Standard personal data — subject to normal GDPR protections",correct:false,e:"Medical/health data is explicitly defined as Special Category data in UK GDPR Article 9. It is not standard personal data. Misclassifying Special Category data as standard is a compliance failure in itself."},
+          {k:"B",t:"Special Category data under Article 9 — requiring stricter processing conditions and almost certainly triggering mandatory notification to affected individuals under Article 34",correct:true,e:"Correct. Health data is Special Category. Breach of Special Category data involving 28,412 individuals almost automatically triggers Article 34 individual notification (not just ICO notification) because the risk to those individuals is inherently high — medical data can be used for identity fraud, insurance fraud, and discrimination."},
+          {k:"C",t:"Commercially sensitive data — protected under trade secret law, not GDPR",correct:false,e:"Customer medical records are personal data about identifiable individuals — they are fully subject to UK GDPR. Trade secret law protects proprietary business information, not individuals' health records. These are completely different legal domains."},
+          {k:"D",t:"Anonymised data — once stored in a database it loses its personal data status",correct:false,e:"Storing data in a database does not anonymise it. Anonymisation requires that re-identification is technically impossible. A database containing names, NI numbers, and medical histories is maximally identifiable data."}
+        ]
+      },
+      {
+        pts:10, q:"It is now 04:00 UTC. The board wants to wait until the forensic investigation is complete before notifying the ICO — 'to make sure we have the full picture.' How do you advise?",
+        opts:[
+          {k:"A",t:"Agree — the ICO expects accurate and complete information, and partial notification could be worse than no notification",correct:false,e:"This is a dangerous misunderstanding of the GDPR notification requirement. The ICO explicitly understands that full information is not always available within 72 hours. Waiting for completeness will breach the deadline, which is itself an additional violation."},
+          {k:"B",t:"Agree, but request an extension from the ICO before the deadline expires",correct:false,e:"There is no formal extension mechanism for the 72-hour ICO notification deadline. The obligation is absolute. What is permitted is phased notification — notify with what is known, and update the ICO as the investigation progresses."},
+          {k:"C",t:"Disagree — notify the ICO now with what is known, explicitly stating what is still under investigation, and update them as the picture develops",correct:true,e:"Correct. UK GDPR Article 33(4) explicitly permits phased notification — organisations can provide information in phases where it is not possible to provide complete information at once. The ICO needs to know a breach has occurred within 72 hours. You notify with the confirmed facts, state what is unknown, commit to updates. Waiting for completeness breaches the law."},
+          {k:"D",t:"Disagree — contact the ICO immediately and request they suspend the 72-hour clock pending investigation",correct:false,e:"The ICO cannot suspend the notification clock — it is a statutory deadline set by UK GDPR. There is no provision for pausing it. The correct approach is phased notification, not a request to stop the clock."}
+        ]
+      },
+      {
+        pts:10, q:"A pre-incident risk assessment had documented 'Credential-based remote access without MFA' as a known risk — accepted 14 months ago with no review since. The board asks: 'Does this documented acceptance protect us legally?' What is your answer?",
+        opts:[
+          {k:"A",t:"Yes — a documented risk acceptance demonstrates due diligence and provides legal protection",correct:false,e:"A 14-month-old unreviewed acceptance with no compensating controls on a critical authentication system is not evidence of due diligence — it may actually be evidence of negligence. The ICO assesses whether organisations took 'appropriate technical and organisational measures.' A stale acceptance does not meet that standard."},
+          {k:"B",t:"Partially — the original acceptance shows awareness, but the absence of review, compensating controls, and a defined review cycle means it is unlikely to satisfy the ICO's 'appropriate measures' standard",correct:true,e:"Correct. Risk acceptance must be: documented with a named owner, supported by compensating controls if mitigation is not applied, and reviewed on a defined cycle. A 14-month-old acceptance with no review and no compensating controls on an internet-facing authentication system is unlikely to satisfy the ICO that 'appropriate technical and organisational measures' were taken under Article 32."},
+          {k:"C",t:"No — any documented risk acceptance creates liability because it proves the company knew about the risk",correct:false,e:"Excessive and incorrect. Risk registers are evidence of a mature risk management process — they demonstrate awareness and structured thinking. The ICO does not penalise organisations for having risk registers. The question is whether the subsequent management of that accepted risk was reasonable and regularly reviewed."},
+          {k:"D",t:"Yes — risk acceptance is a board-level decision that overrides regulatory requirements",correct:false,e:"Absolutely not. Board-level risk appetite decisions do not override legal obligations under UK GDPR. Organisations must still implement 'appropriate technical and organisational measures' regardless of internal risk acceptance. The board cannot formally accept risks that fall below a statutory minimum."}
+        ]
+      }
+    ]
+  },
+  {
+    id: 'LOCKDOWN',
+    name: 'LOCKDOWN — Post-Incident Hardening',
+    module: 'GRC + Cyber Fundamentals',
+    termLines: [
+      {t:400,  html:'<span class="p">analyst@ghost</span><span class="cmd"> $ ./incident-summary --generate --op nightfall</span>'},
+      {t:800,  html:'Compiling incident timeline...'},
+      {t:1100, html:'<span class="dim">─── INCIDENT SUMMARY ────────────────────</span>'},
+      {t:1300, html:'<span class="out">Day 0   Phishing email delivered — DMARC not enforced</span>'},
+      {t:1500, html:'<span class="red">Day 0   Credentials submitted to fake portal</span>'},
+      {t:1700, html:'<span class="red">Day 0   Attacker VPN login — Romania — NO ALERT</span>'},
+      {t:1900, html:'<span class="red">Days 1-18  Silent dwell — network mapped, data accessed</span>'},
+      {t:2200, html:'<span class="red">Day 18  Shadow copy deletion ATTEMPTED</span>'},
+      {t:2400, html:'<span class="grn">Day 18  SIEM alert fired — analyst responded</span>'},
+      {t:2600, html:'<span class="grn">Day 18  Attacker contained — ransomware PREVENTED</span>'},
+      {t:2900, html:'<span class="dim">─── ROOT CAUSE ANALYSIS ─────────────────</span>'},
+      {t:3100, html:'<span class="red">GAPS:   No MFA | No anomaly detection | DMARC unenforced</span>'},
+      {t:3300, html:'<span class="red">        No phishing awareness | No access reviews</span>'},
+      {t:3600, html:'<span class="red">        Risk register not reviewed for 14 months</span>'},
+      {t:3900, html:'<span class="amb">MISSION: Recommend remediation. Brief the board.</span>'},
+    ],
+    mission: `<span class="hi">INCIDENT CLOSED.</span> Ransomware was prevented. But the damage is done — 18 days of unauthorised access, data exfiltration confirmed.\n\n<span class="hi">ROOT CAUSE:</span> <span class="red">Five control failures identified</span> across People, Process, and Technology.\n\n<span class="hi">OBJECTIVE:</span> Identify the correct remediation priorities and demonstrate that you understand the full picture — both the technical and the governance failures that enabled this attack.`,
+    questions: [
+      {
+        pts:10, q:"The board asks for the single most impactful technical control that would have prevented this specific attack. What is your answer?",
+        opts:[
+          {k:"A",t:"Next-generation antivirus on all endpoints",correct:false,e:"Antivirus did not fail in this attack. The attacker never needed to install malware — they used valid stolen credentials throughout. Antivirus would not have detected or prevented any stage of this attack."},
+          {k:"B",t:"Multi-factor authentication enforced on all remote access",correct:true,e:"Correct. MFA is the single most impactful missing control. If MFA had been enforced on the VPN, the stolen credentials from the phishing attack would have been worthless — the attacker could not have logged in without the second factor. Every subsequent stage of the attack depends on that VPN login. Remove it, and the attack chain is broken at Stage 3."},
+          {k:"C",t:"A more expensive enterprise firewall",correct:false,e:"The firewall did not fail in this attack. The attacker used a legitimate VPN connection with valid credentials — the firewall allowed it because it was designed to allow authenticated VPN sessions. More expensive hardware does not change this."},
+          {k:"D",t:"Mandatory password complexity requirements — 20+ character passwords",correct:false,e:"The password was not cracked — it was handed over voluntarily via phishing. Password length is irrelevant when the user types their password into a fake login page. Complex passwords provide zero protection against credential phishing."}
+        ]
+      },
+      {
+        pts:10, q:"The attacker spent 18 days inside the network undetected. Which control, if implemented, would most likely have detected the intrusion within the first 24 hours?",
+        opts:[
+          {k:"A",t:"A written policy requiring employees to report suspicious emails",correct:false,e:"A written policy is a Process control — important but not a detection mechanism. Policies don't generate alerts. J.Harris was at an airport and may not have noticed the login until days later. Detection requires automated technical monitoring, not policy documents."},
+          {k:"B",t:"User and Entity Behaviour Analytics (UEBA) or anomaly detection — flagging VPN logins from new countries at unusual hours",correct:true,e:"Correct. A login from Romania at 09:14 UTC from an account that has never logged in from outside the UK, from a user currently badged into Heathrow Airport, is an obvious anomaly. UEBA or conditional access policies (block logins from new countries, require step-up authentication for unusual hours) would have generated an immediate alert."},
+          {k:"C",t:"Annual penetration testing",correct:false,e:"Annual pentesting identifies vulnerabilities — it does not detect live attacker sessions. A pentest 6 months earlier might have flagged the missing MFA and open RDP, but it would not detect the 18-day dwell in real time."},
+          {k:"D",t:"Mandatory security awareness training every 3 years",correct:false,e:"Triennial training is unlikely to be effective for detection. And training focuses on prevention (recognising phishing), not detection (identifying that an account is compromised). Detection requires technical monitoring, not periodic human training."}
+        ]
+      },
+      {
+        pts:10, q:"Using the WHWH consultant model — 'What are we protecting, How do I break it, What's the impact, How do we fix it' — which set of board recommendations BEST demonstrates complete, professional thinking?",
+        opts:[
+          {k:"A",t:"Fire the IT team, replace all hardware, hire an external CISO",correct:false,e:"These are personnel and procurement decisions, not security improvements. Replacing hardware does not address any of the five identified control failures. An external CISO is useful but does not itself fix MFA, DMARC, or anomaly detection."},
+          {k:"B",t:"(1) Enforce MFA on all remote access. (2) Enforce DMARC at reject policy. (3) Deploy anomaly detection / UEBA. These address all three root cause failures identified in the timeline.",correct:true,e:"Correct. This is WHWH applied: What (remote access credentials, customer data, email channel) → How it broke (no MFA, no DMARC, no anomaly detection) → What's the impact (£multi-million breach, ICO action, reputational damage) → How we fix it (MFA, DMARC:reject, UEBA). Three controls that directly address the three confirmed failures. Proportionate, evidence-based, actionable."},
+          {k:"C",t:"Disconnect from the internet permanently and move to an air-gapped network",correct:false,e:"This maximises security by destroying all business functionality. Meridian cannot operate without internet connectivity. The SUF triad (Security, Usability, Functionality) requires balance — eliminating all functionality to achieve perfect security is not a viable business recommendation."},
+          {k:"D",t:"Purchase cyber insurance to cover future breach costs and update the privacy policy on the website",correct:false,e:"These are transfer and administrative responses that do not address any control failure. Insurance pays out after the next breach — it does not prevent it. Updating a privacy policy is a compliance communication task, not a security control. The board needs to hear what will prevent recurrence."}
+        ]
+      }
+    ]
+  }
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let st = {
+  missionIdx: 0,
+  qInMission: 0,
+  answers: {},
+  score: 0,
+  correct: 0,
+  total: 0,
+  termTyping: false,
+  launched: false
+};
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function $id(id) { return document.getElementById(id); }
+
+function updateTopbar() {
+  const m = MISSIONS[st.missionIdx];
+  $id('tb-mission').textContent = m ? m.id : 'COMPLETE';
+  $id('tb-phase').textContent = Math.min(st.missionIdx+1, MISSIONS.length);
+  const answered = Object.keys(st.answers).length;
+  $id('tb-q').textContent = answered;
+  const scoreStr = String(st.score).padStart(3,'0');
+  $id('tb-score').textContent = scoreStr;
+  $id('ss-score').textContent = st.score;
+  $id('ss-correct').textContent = st.correct;
+  $id('ss-wrong').textContent = answered - st.correct;
+  const pct = answered > 0 ? Math.round(st.correct/answered*100) : 0;
+  $id('ss-pct').textContent = pct+'%';
+}
+
+// ── TERMINAL ──────────────────────────────────────────────────────────────────
+function tPrint(html, delay=0) {
+  return new Promise(res => {
+    setTimeout(() => {
+      const out = $id('term-output');
+      const d = document.createElement('div');
+      d.className = 'tline';
+      d.innerHTML = html;
+      out.appendChild(d);
+      out.scrollTop = out.scrollHeight;
+      res();
+    }, delay);
+  });
+}
+
+function tClear() {
+  $id('term-output').innerHTML = '';
+}
+
+async function runTermSequence(lines, onDone) {
+  st.termTyping = true;
+  tClear();
+  // use fixed incremental delays of 220ms per line regardless of .t values
+  for (let i = 0; i < lines.length; i++) {
+    await tPrint(lines[i].html, i === 0 ? 0 : 220);
+  }
+  const out = $id('term-output');
+  const cur = document.createElement('div');
+  cur.className = 'tline blink-cur';
+  cur.innerHTML = '<span class="dim">// analysis complete</span>';
+  out.appendChild(cur);
+  out.scrollTop = out.scrollHeight;
+  st.termTyping = false;
+  // On narrow screens where terminal is hidden, still fire onDone
+  if (onDone) setTimeout(onDone, 400);
+}
+
+// ── MISSION FLOW ──────────────────────────────────────────────────────────────
+function launchLab() {
+  $id('boot-screen').style.display = 'none';
+  const lab = $id('lab-screen');
+  lab.style.display = 'flex';
+  st.launched = true;
+  // On mobile the terminal pane is hidden — show mission brief immediately
+  const isMobile = window.innerWidth <= 760;
+  if (isMobile) {
+    loadMissionMobile(0);
+  } else {
+    loadMission(0);
+  }
+}
+
+function loadMissionMobile(idx) {
+  st.missionIdx = idx;
+  st.qInMission = 0;
+  updateTopbar();
+  renderMissionBrief(MISSIONS[idx]);
+}
+
+function loadMission(idx) {
+  st.missionIdx = idx;
+  st.qInMission = 0;
+  const m = MISSIONS[idx];
+  updateTopbar();
+
+  // Run terminal sequence, then show question
+  runTermSequence(m.termLines, () => {
+    renderMissionBrief(m);
+  });
+}
+
+function renderMissionBrief(m) {
+  $id('q-zone').innerHTML = `
+    <div class="q-header">
+      <span>${m.id} — ${m.name}</span>
+      <span style="color:var(--blue)">${m.module}</span>
+    </div>
+    <div class="mission-block">
+      <div class="mission-label">// mission brief</div>
+      <div class="mission-text" style="white-space:pre-wrap">${m.mission}</div>
+    </div>
+    <button class="continue-btn show" onclick="showQuestion(${st.missionIdx}, 0)">ACCEPT MISSION ›</button>
+  `;
+}
+
+function showQuestion(missionIdx, qIdx) {
+  const m = MISSIONS[missionIdx];
+  const q = m.questions[qIdx];
+  const globalKey = `${missionIdx}-${qIdx}`;
+  const saved = st.answers[globalKey];
+  const answered = !!saved;
+
+  const optsHTML = q.opts.map((o,i) => {
+    let cls = '';
+    if (answered) {
+      if (o.correct) cls = 'correct locked';
+      else if (saved.key === o.k) cls = 'incorrect locked';
+      else cls = 'neutral locked';
+    }
+    return `<div class="choice ${cls}" onclick="selectChoice('${missionIdx}','${qIdx}',${i})">
+      <div class="ck">${o.k}</div>
+      <div class="ct">
+        <div class="ct-text">${o.t}</div>
+        <div class="ct-expl">${o.e}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const resultHTML = answered
+    ? `<div class="q-result show ${saved.correct?'pass':'fail'}">${saved.correct ? '// ACCESS GRANTED — +'+q.pts+' pts' : '// INCORRECT — review output above'}</div>`
+    : '';
+
+  const isLastInMission = qIdx >= m.questions.length - 1;
+  const isLastMission = missionIdx >= MISSIONS.length - 1;
+  const nextLabel = isLastInMission ? (isLastMission ? 'GENERATE DEBRIEF ›' : 'NEXT MISSION ›') : 'NEXT OBJECTIVE ›';
+
+  $id('q-zone').innerHTML = `
+    <div class="q-header">
+      <span>${m.id} // OBJECTIVE ${qIdx+1}/${m.questions.length}</span>
+      <span style="color:var(--amber)">${q.pts} pts</span>
+    </div>
+    <div class="q-block">
+      <div class="q-num">// ANALYST ASSESSMENT REQUIRED</div>
+      <div class="q-text">${q.q}</div>
+      <div class="choices">${optsHTML}</div>
+      ${resultHTML}
+      <button class="continue-btn ${answered?'show':''}" id="cont-btn" onclick="advanceFromQ('${missionIdx}','${qIdx}')">${nextLabel}</button>
+    </div>`;
+}
+
+function selectChoice(missionIdxStr, qIdxStr, optI) {
+  const missionIdx = parseInt(missionIdxStr);
+  const qIdx = parseInt(qIdxStr);
+  const globalKey = `${missionIdx}-${qIdx}`;
+  if (st.answers[globalKey]) return;
+
+  const m = MISSIONS[missionIdx];
+  const q = m.questions[qIdx];
+  const opt = q.opts[optI];
+
+  st.answers[globalKey] = { key: opt.k, correct: opt.correct };
+  st.total++;
+  if (opt.correct) { st.correct++; st.score += q.pts; }
+
+  // Print to terminal
+  tPrint(`<span class="dim">// analyst input: </span><span class="${opt.correct?'grn':'red'}">${opt.k} — ${opt.correct ? 'CORRECT' : 'INCORRECT'}</span>`);
+  if (opt.correct) {
+    tPrint(`<span class="grn">// +${q.pts} pts — intelligence confirmed</span>`);
+  } else {
+    tPrint(`<span class="red">// assessment error — review required</span>`);
+  }
+
+  updateTopbar();
+  showQuestion(missionIdx, qIdx);
+}
+
+function advanceFromQ(missionIdxStr, qIdxStr) {
+  const missionIdx = parseInt(missionIdxStr);
+  const qIdx = parseInt(qIdxStr);
+  const m = MISSIONS[missionIdx];
+
+  if (qIdx < m.questions.length - 1) {
+    showQuestion(missionIdx, qIdx + 1);
+  } else if (missionIdx < MISSIONS.length - 1) {
+    // next mission
+    tPrint(`<span class="grn">// ${m.id} complete — loading next mission...</span>`);
+    setTimeout(() => loadMission(missionIdx + 1), 600);
+  } else {
+    renderFinal();
+  }
+}
+
+function renderFinal() {
+  const pct = Math.round(st.score / 120 * 100);
+  let grade, gc, msg;
+  if (pct >= 90) { grade = 'ELITE ANALYST'; gc = 'fg-a'; msg = 'Outstanding. You demonstrated professional-level thinking across all four missions — from technical triage through to board-level GRC response. Proceed to the next module with confidence.'; }
+  else if (pct >= 70) { grade = 'SENIOR ANALYST'; gc = 'fg-a'; msg = 'Strong performance. A few gaps remain — review the questions you got wrong and read each explanation before moving forward.'; }
+  else if (pct >= 50) { grade = 'JUNIOR ANALYST'; gc = 'fg-b'; msg = 'Solid foundation but gaps exist across both modules. Re-read the relevant handbook sections, then run the operation again.'; }
+  else { grade = 'ANALYST IN TRAINING'; gc = 'fg-c'; msg = 'The mission exposed significant knowledge gaps. Work through both the Cyber Fundamentals and GRC student handbooks, then return for another run.'; }
+
+  $id('tb-mission').textContent = 'COMPLETE';
+  updateTopbar();
+
+  tClear();
+  tPrint('<span class="grn">// GHOST PROTOCOL — OPERATION COMPLETE</span>');
+  tPrint('<span class="dim">// generating analyst debrief...</span>');
+
+  $id('q-zone').innerHTML = `
+    <div class="final-block">
+      <div class="final-op">// operation debrief</div>
+      <div class="final-h">GHOST PROTOCOL</div>
+      <div style="font-size:10px;color:var(--green3);letter-spacing:.14em;margin-bottom:14px">MERIDIAN FINANCIAL SERVICES — INCIDENT CLOSED</div>
+      <div class="final-score">${st.score}</div>
+      <div class="final-max">/ 120 points</div>
+      <div class="final-grade ${gc}">${grade}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;max-width:280px;margin:0 auto 16px">
+        <div style="background:rgba(0,255,65,.05);border:1px solid var(--green4);border-radius:2px;padding:8px;text-align:center">
+          <div style="font-family:var(--orb);font-size:18px;font-weight:700;color:var(--orange)">${pct}%</div>
+          <div style="font-size:9px;color:var(--green3);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Score</div>
+        </div>
+        <div style="background:rgba(0,255,65,.05);border:1px solid var(--green4);border-radius:2px;padding:8px;text-align:center">
+          <div style="font-family:var(--orb);font-size:18px;font-weight:700;color:var(--green)">${st.correct}</div>
+          <div style="font-size:9px;color:var(--green3);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Correct</div>
+        </div>
+        <div style="background:rgba(0,255,65,.05);border:1px solid var(--green4);border-radius:2px;padding:8px;text-align:center">
+          <div style="font-family:var(--orb);font-size:18px;font-weight:700;color:var(--red)">${st.total-st.correct}</div>
+          <div style="font-size:9px;color:var(--green3);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Incorrect</div>
+        </div>
+      </div>
+      <div class="final-msg">${msg}</div>
+      <button class="restart-btn2" onclick="restartLab()">↺ RUN AGAIN</button>
+    </div>`;
+}
+
+function restartLab() {
+  st = { missionIdx:0, qInMission:0, answers:{}, score:0, correct:0, total:0, termTyping:false, launched:true };
+  updateTopbar();
+  loadMission(0);
+}
+
+// ── TERMINAL INPUT ────────────────────────────────────────────────────────────
+function handleCmd() {
+  const input = $id('term-input');
+  const cmd = input.value.trim().toLowerCase();
+  input.value = '';
+
+  const responses = {
+    'help':    '<span class="grn">Commands: status | score | hint | clear | whoami</span>',
+    'status':  `<span class="out">Mission: ${MISSIONS[st.missionIdx]?.id || 'COMPLETE'} | Score: ${st.score} | Correct: ${st.correct}/${st.total}</span>`,
+    'score':   `<span class="ora">Current score: ${st.score}/120 pts (${Math.round(st.score/120*100)}%)</span>`,
+    'whoami':  '<span class="blu">analyst@ghost-protocol — clearance: ALPHA — Meridian IR team</span>',
+    'clear':   null,
+    'ls':      '<span class="out">mission-brief.enc  threat-intel.db  evidence/  report.md</span>',
+    'pwd':     '<span class="dim">/ghost/ops/nightfall</span>',
+    'hint':    '<span class="amb">// No shortcuts, analyst. Read the artefacts. Think like an attacker, report like a consultant.</span>',
+    'nmap':    '<span class="grn">// Run nmap from the terminal — or answer the question on the right.</span>',
+  };
+
+  if (cmd === 'clear') { tClear(); return; }
+  if (cmd === '') return;
+
+  tPrint(`<span class="p">analyst@ghost</span> <span class="cmd">$ ${input.value || cmd}</span>`);
+  const resp = responses[cmd] || `<span class="red">command not found: ${cmd}. try 'help'</span>`;
+  tPrint(resp);
+}
+
+document.getElementById('term-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleCmd();
+});
+</script>
+</body>
+</html>
